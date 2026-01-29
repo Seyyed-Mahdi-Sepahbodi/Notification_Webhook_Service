@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     max_retries: int = Field(default=5, alias="MAX_RETRIES")
     backoff_minutes_raw: str = Field(default="1,5,15,60,180", alias="BACKOFF_MINUTES")
 
+    # Database
+    database_url: str = Field(..., alias="DATABASE_URL")
+
     @property
     def backoff_minutes(self) -> List[int]:
         # "1,5,15" -> [1,5,15]
