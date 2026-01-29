@@ -102,6 +102,7 @@ async def process_event_deliveries(*, db: AsyncSession, event_id) -> int:
         if not endpoint.is_active:
             d.status = DeliveryStatus.FAILED
             d.last_error = "endpoint_inactive"
+            d.next_retry_at = None
             d.updated_at = datetime.now(timezone.utc)
             processed += 1
             continue
@@ -117,10 +118,17 @@ async def process_event_deliveries(*, db: AsyncSession, event_id) -> int:
             d.status = DeliveryStatus.SUCCESS
             d.response_code = status_code
             d.last_error = None
+            d.next_retry_at = None
         except WebhookSendError as e:
             d.status = DeliveryStatus.FAILED
             d.response_code = e.response_code
-            d.last_error = str(e)[:1000]  # سقف برای DB
+            d.last_error = str(e)[:1000]
+
+            # Retry schedule
+            if d.tries < settings.max_retries:
+                d.next_retry_at = compute_next_retry_at(tries=d.tries)
+            else:
+                d.next_retry_at = None
         finally:
             d.updated_at = datetime.now(timezone.utc)
             processed += 1
