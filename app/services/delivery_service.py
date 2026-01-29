@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import DeliveryAttempt, DeliveryStatus, Endpoint, Event
+import structlog
 
+from app.db.models import DeliveryAttempt, DeliveryStatus, Endpoint, Event
+from app.services.webhook_sender import WebhookSendError, send_webhook
+
+log = structlog.get_logger("delivery")
 
 async def create_event_and_deliveries(
     *,
@@ -43,3 +49,62 @@ async def create_event_and_deliveries(
     await db.refresh(event)
 
     return event, len(deliveries)
+
+async def process_event_deliveries(*, db: AsyncSession, event_id) -> int:
+    """
+    Processes all PENDING deliveries for given event_id.
+    Returns: number of processed deliveries.
+    """
+    # event را بگیر
+    event = (await db.execute(select(Event).where(Event.id == event_id))).scalar_one_or_none()
+    if not event:
+        log.warning("event_not_found", event_id=str(event_id))
+        return 0
+
+    # delivery های pending این event
+    deliveries = (
+        await db.execute(
+            select(DeliveryAttempt)
+            .where(DeliveryAttempt.event_id == event_id)
+            .where(DeliveryAttempt.status == DeliveryStatus.PENDING)
+        )
+    ).scalars().all()
+
+    if not deliveries:
+        return 0
+
+    processed = 0
+
+    for d in deliveries:
+        # endpoint مربوطه را بگیر
+        endpoint = (await db.execute(select(Endpoint).where(Endpoint.id == d.endpoint_id))).scalar_one()
+
+        # اگر endpoint غیرفعال شد، این delivery را fail کن
+        if not endpoint.is_active:
+            d.status = DeliveryStatus.FAILED
+            d.last_error = "endpoint_inactive"
+            d.updated_at = datetime.now(timezone.utc)
+            processed += 1
+            continue
+
+        # ارسال
+        d.tries += 1
+        try:
+            status_code, _ = await send_webhook(
+                url=endpoint.url,
+                headers=endpoint.headers,
+                payload=event.payload,
+            )
+            d.status = DeliveryStatus.SUCCESS
+            d.response_code = status_code
+            d.last_error = None
+        except WebhookSendError as e:
+            d.status = DeliveryStatus.FAILED
+            d.response_code = e.response_code
+            d.last_error = str(e)[:1000]  # سقف برای DB
+        finally:
+            d.updated_at = datetime.now(timezone.utc)
+            processed += 1
+
+    await db.commit()
+    return processed
