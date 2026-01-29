@@ -8,15 +8,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.schemas.event import EventCreateResponse
-from app.services.delivery_service import create_event_and_deliveries
+from app.services.delivery_service import create_event_and_deliveries, process_event_deliveries
+from app.db.session import SessionLocal
+from uuid import UUID
 
 router = APIRouter(prefix="/events", tags=["events"])
 
 log = structlog.get_logger("events")
 
 
-async def process_event_deliveries_stub(event_id: str) -> None:
-    log.info("delivery_processing_triggered", event_id=event_id)
+async def process_event_in_background(event_id: UUID) -> None:
+    async with SessionLocal() as db:
+        await process_event_deliveries(db=db, event_id=event_id)
 
 
 @router.post("/{event_name}", response_model=EventCreateResponse, status_code=status.HTTP_201_CREATED)
@@ -39,6 +42,6 @@ async def ingest_event(
     )
 
     # Trigger background processing (stub for now)
-    background_tasks.add_task(process_event_deliveries_stub, str(event.id))
+    background_tasks.add_task(process_event_in_background, event.id)
 
     return EventCreateResponse(event_id=event.id, deliveries_created=deliveries_created)
