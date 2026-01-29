@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     log_json: bool = Field(default=False, alias="LOG_JSON")
 
-    # Webhook sending defaults (for later steps)
+    # Webhook sending defaults
     request_timeout_seconds: int = Field(default=5, alias="REQUEST_TIMEOUT_SECONDS")
     max_retries: int = Field(default=5, alias="MAX_RETRIES")
     backoff_minutes_raw: str = Field(default="1,5,15,60,180", alias="BACKOFF_MINUTES")
