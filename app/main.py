@@ -7,6 +7,7 @@ from app.core.logging import RequestContextMiddleware, setup_logging
 from app.routers.health import router as health_router
 from app.routers.endpoints import router as endpoints_router
 from app.routers.events import router as events_router
+from app.routers.deliveries import router as deliveries_router
 
 
 def create_app() -> FastAPI:
@@ -25,6 +26,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(endpoints_router)
     app.include_router(events_router)
+    app.include_router(deliveries_router)
 
     return app
 
