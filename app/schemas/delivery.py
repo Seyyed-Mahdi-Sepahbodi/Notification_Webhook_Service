@@ -23,3 +23,9 @@ class DeliveryOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+class PaginatedDeliveries(BaseModel):
+    items: list[DeliveryOut]
+    page: int
+    size: int
+    total: int
