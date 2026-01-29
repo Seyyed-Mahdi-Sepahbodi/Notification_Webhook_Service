@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +9,8 @@ import structlog
 
 from app.db.models import DeliveryAttempt, DeliveryStatus, Endpoint, Event
 from app.services.webhook_sender import WebhookSendError, send_webhook
+
+from app.core.config import settings
 
 log = structlog.get_logger("delivery")
 
@@ -49,6 +51,23 @@ async def create_event_and_deliveries(
     await db.refresh(event)
 
     return event, len(deliveries)
+
+def compute_next_retry_at(*, tries: int):
+    """
+    tries is 1-based after increment.
+    Example:
+      BACKOFF_MINUTES = [1,5,15]
+      tries=1 -> now+1m
+      tries=2 -> now+5m
+    If tries exceeds backoff list, use last value.
+    """
+    backoffs = settings.backoff_minutes
+    if not backoffs:
+        return None
+
+    idx = min(tries - 1, len(backoffs) - 1)
+    minutes = backoffs[idx]
+    return datetime.now(timezone.utc) + timedelta(minutes=minutes)
 
 async def process_event_deliveries(*, db: AsyncSession, event_id) -> int:
     """

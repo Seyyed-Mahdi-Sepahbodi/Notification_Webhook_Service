@@ -5,8 +5,8 @@ from fastapi import FastAPI
 from app.core.config import settings
 from app.core.logging import RequestContextMiddleware, setup_logging
 from app.routers.health import router as health_router
-from app.routers.endpoint import router as endpoints_router
-from app.routers.event import router as events_router
+from app.routers.endpoints import router as endpoints_router
+from app.routers.events import router as events_router
 
 
 def create_app() -> FastAPI:
