@@ -71,6 +71,7 @@ class Event(Base):
 
     __table_args__ = (
         Index("ix_events_name_created_at", "name", "created_at"),
+        UniqueConstraint("name", "idempotency_key", name="uq_event_name_idempotency_key")
     )
 
 
