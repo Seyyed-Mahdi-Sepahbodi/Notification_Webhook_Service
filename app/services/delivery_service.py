@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import structlog
@@ -20,17 +20,39 @@ async def create_event_and_deliveries(
     event_name: str,
     payload: dict,
     idempotency_key: str | None = None,
-) -> tuple[Event, int]:
+) -> tuple[Event, int, bool]:
     """
     Creates an Event and DeliveryAttempt rows for all active endpoints.
 
-    Returns: (event, deliveries_created_count)
+    If idempotency_key is provided and an event already exists for (event_name, idempotency_key),
+    returns the existing event and DOES NOT create new deliveries.
+
+    Returns: (event, deliveries_created_count, is_duplicate)
     """
+    if idempotency_key:
+        existing = (
+            await db.execute(
+                select(Event).where(
+                    Event.name == event_name,
+                    Event.idempotency_key == idempotency_key,
+                )
+            )
+        ).scalar_one_or_none()
+
+        if existing:
+            # count existing deliveries for response
+            total_deliveries = (
+                await db.execute(
+                    select(func.count(DeliveryAttempt.id)).where(DeliveryAttempt.event_id == existing.id)
+                )
+            ).scalar_one()
+            return existing, int(total_deliveries), True
+
+    # Create new event
     event = Event(name=event_name, payload=payload, idempotency_key=idempotency_key)
     db.add(event)
-    await db.flush()  # event.id available without commit
+    await db.flush()  # event.id available
 
-    # Fetch active endpoints
     endpoints = (await db.execute(select(Endpoint).where(Endpoint.is_active.is_(True)))).scalars().all()
 
     deliveries = [
@@ -46,11 +68,10 @@ async def create_event_and_deliveries(
     if deliveries:
         db.add_all(deliveries)
 
-    # Commit once
     await db.commit()
     await db.refresh(event)
 
-    return event, len(deliveries)
+    return event, len(deliveries), False
 
 def compute_next_retry_at(*, tries: int):
     """
