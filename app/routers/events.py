@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict
 
 import structlog
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, HTTPException, status, Query
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, HTTPException, status, Query, Response
 from app.core.security import verify_api_key
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,29 +26,36 @@ async def process_event_in_background(event_id: UUID) -> None:
         await process_event_deliveries(db=db, event_id=event_id)
 
 
-@router.post("/{event_name}", response_model=EventCreateResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/{event_name}", response_model=EventCreateResponse)
 async def ingest_event(
     event_name: str,
     background_tasks: BackgroundTasks,
+    response: Response,
     payload: Dict[str, Any] = Body(..., description="Event payload (any JSON object)"),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     db: AsyncSession = Depends(get_db),
 ):
-    # event_name basic guard (optional but good)
     if len(event_name) > 200:
         raise HTTPException(status_code=422, detail="event_name too long (max 200 chars)")
 
-    event, deliveries_created = await create_event_and_deliveries(
+    event, deliveries_count, is_duplicate = await create_event_and_deliveries(
         db=db,
         event_name=event_name,
         payload=payload,
         idempotency_key=idempotency_key,
     )
 
-    # Trigger background processing (stub for now)
+    if is_duplicate:
+        # No new background send triggered; already created before
+        response.status_code = status.HTTP_200_OK
+        return EventCreateResponse(event_id=event.id, deliveries_created=deliveries_count)
+
+    # New event -> send in background
+    response.status_code = status.HTTP_201_CREATED
     background_tasks.add_task(process_event_in_background, event.id)
 
-    return EventCreateResponse(event_id=event.id, deliveries_created=deliveries_created)
+    return EventCreateResponse(event_id=event.id, deliveries_created=deliveries_count)
+
 
 @router.get("/{event_id}/deliveries", response_model=PaginatedDeliveries)
 async def get_event_deliveries(
