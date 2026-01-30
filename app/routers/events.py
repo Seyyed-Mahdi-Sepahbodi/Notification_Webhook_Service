@@ -5,6 +5,7 @@ from typing import Any, Dict
 import structlog
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, HTTPException, status, Query, Response
 from app.core.security import verify_api_key
+from app.core.rate_limit import rate_limit_dependency
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +17,7 @@ from app.schemas.delivery import DeliveryOut, PaginatedDeliveries
 from uuid import UUID
 
 
+# router = APIRouter(prefix="/events", tags=["events"], dependencies=[Depends(verify_api_key), Depends(rate_limit_dependency)])
 router = APIRouter(prefix="/events", tags=["events"], dependencies=[Depends(verify_api_key)])
 
 log = structlog.get_logger("events")

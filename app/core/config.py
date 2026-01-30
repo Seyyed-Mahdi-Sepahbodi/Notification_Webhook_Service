@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     # Database
     database_url: str = Field(..., alias="DATABASE_URL")
 
+    # Redis / Rate limit (optional)
+    redis_url: str | None = Field(default=None, alias="REDIS_URL")
+    rate_limit_enabled: bool = Field(default=False, alias="RATE_LIMIT_ENABLED")
+    rate_limit_per_minute: int = Field(default=60, alias="RATE_LIMIT_PER_MINUTE")
+
+
     @property
     def backoff_minutes(self) -> List[int]:
         # "1,5,15" -> [1,5,15]

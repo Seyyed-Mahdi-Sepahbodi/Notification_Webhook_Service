@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.core.security import verify_api_key
+from app.core.rate_limit import rate_limit_dependency
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +17,7 @@ from app.schemas.endpoint import (
     PaginatedEndpoints,
 )
 
+# router = APIRouter(prefix="/endpoints", tags=["endpoints"], dependencies=[Depends(verify_api_key), Depends(rate_limit_dependency)])
 router = APIRouter(prefix="/endpoints", tags=["endpoints"], dependencies=[Depends(verify_api_key)])
 
 
