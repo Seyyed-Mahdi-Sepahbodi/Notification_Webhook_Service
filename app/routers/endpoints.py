@@ -3,6 +3,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from app.core.security import verify_api_key
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +16,7 @@ from app.schemas.endpoint import (
     PaginatedEndpoints,
 )
 
-router = APIRouter(prefix="/endpoints", tags=["endpoints"])
+router = APIRouter(prefix="/endpoints", tags=["endpoints"], dependencies=[Depends(verify_api_key)])
 
 
 @router.post("", response_model=EndpointOut, status_code=status.HTTP_201_CREATED)

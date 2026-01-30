@@ -4,6 +4,7 @@ from typing import Any, Dict
 
 import structlog
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, HTTPException, status, Query
+from app.core.security import verify_api_key
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +16,7 @@ from app.schemas.delivery import DeliveryOut, PaginatedDeliveries
 from uuid import UUID
 
 
-router = APIRouter(prefix="/events", tags=["events"])
+router = APIRouter(prefix="/events", tags=["events"], dependencies=[Depends(verify_api_key)])
 
 log = structlog.get_logger("events")
 

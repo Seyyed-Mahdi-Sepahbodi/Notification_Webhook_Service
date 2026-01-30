@@ -5,6 +5,7 @@ from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, Depends, Query, status
+from app.core.security import verify_api_key
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,7 +13,7 @@ from app.db.models import DeliveryAttempt, DeliveryStatus
 from app.db.session import get_db
 from app.services.delivery_service import process_event_deliveries
 
-router = APIRouter(prefix="/deliveries", tags=["deliveries"])
+router = APIRouter(prefix="/deliveries", tags=["deliveries"], dependencies=[Depends(verify_api_key)])
 log = structlog.get_logger("retry")
 
 
